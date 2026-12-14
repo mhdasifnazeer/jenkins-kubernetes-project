@@ -2,16 +2,22 @@ pipeline {
     agent any
 
     environment {
-        DOCKER_USER = 'YOUR_DOCKER_USERNAME'
+        DOCKER_USER = 'susmithaksp'
         IMAGE_NAME = 'jenkins-k8s-demo'
     }
 
     stages {
 
+        stage('Checkout SCM') {
+            steps {
+                echo 'Checking out source code from GitHub'
+            }
+        }
+
         stage('Build Docker Image') {
             steps {
-                sh '''
-                    docker build -t $DOCKER_USER/$IMAGE_NAME:$BUILD_NUMBER .
+                bat '''
+                    docker build -t %DOCKER_USER%/%IMAGE_NAME%:%BUILD_NUMBER% .
                 '''
             }
         }
@@ -23,12 +29,10 @@ pipeline {
                     usernameVariable: 'DOCKER_USERNAME',
                     passwordVariable: 'DOCKER_TOKEN'
                 )]) {
-
-                    sh '''
-                        echo "$DOCKER_TOKEN" | docker login \
-                        -u "$DOCKER_USERNAME" --password-stdin
-
-                        docker push $DOCKER_USER/$IMAGE_NAME:$BUILD_NUMBER
+                    bat '''
+                        @echo off
+                        echo %DOCKER_TOKEN% | docker login -u %DOCKER_USERNAME% --password-stdin
+                        docker push %DOCKER_USER%/%IMAGE_NAME%:%BUILD_NUMBER%
                     '''
                 }
             }
@@ -36,12 +40,10 @@ pipeline {
 
         stage('Deploy to Kubernetes') {
             steps {
-                sh '''
-                    kubectl set image deployment/jenkins-demo \
-                    nginx=$DOCKER_USER/$IMAGE_NAME:$BUILD_NUMBER
+                bat '''
+                    kubectl set image deployment/jenkins-demo nginx=%DOCKER_USER%/%IMAGE_NAME%:%BUILD_NUMBER%
 
-                    kubectl rollout status deployment/jenkins-demo \
-                    --timeout=180s
+                    kubectl rollout status deployment/jenkins-demo --timeout=180s
                 '''
             }
         }
@@ -49,7 +51,7 @@ pipeline {
 
     post {
         always {
-            sh 'docker logout || true'
+            bat 'docker logout'
         }
     }
 }
